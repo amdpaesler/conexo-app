@@ -1,0 +1,640 @@
+{
+  "info": {
+    "_postman_id": "65613b3c-250e-4e37-bc83-c5e1b901b0fe",
+    "name": "conexo-api — AR4 (login e segurança JWT)",
+    "description": "Testes da autenticação do Conexo (AR1–AR3).\n\n1. Importe esta coleção e o ambiente de exemplo; copie o ambiente, preencha as variáveis e selecione-o.\n2. Suba a API com JWT_SECRET definido (o MESMO valor vai em jwt_secret no ambiente).\n3. Rode a coleção inteira no Runner (a ordem importa: a pasta 1 gera os tokens).\nApós a I3, deixe rota_protegida apontando para a rota real de mensagens.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 · Login com as duas contas",
+      "item": [
+        {
+          "name": "1.1 Login RESPONSAVEL (esperado 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(wordArray) {",
+                  "    return CryptoJS.enc.Base64.stringify(wordArray)",
+                  "        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "}",
+                  "function b64urlTexto(texto) {",
+                  "    return b64url(CryptoJS.enc.Utf8.parse(texto));",
+                  "}",
+                  "function b64urlParaTexto(b64) {",
+                  "    let s = b64.replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (s.length % 4) { s += '='; }",
+                  "    return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);",
+                  "}",
+                  "function assinarHS256(payload, segredo) {",
+                  "    const cabecalho = b64urlTexto(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));",
+                  "    const corpo = b64urlTexto(JSON.stringify(payload));",
+                  "    const assinatura = b64url(CryptoJS.HmacSHA256(cabecalho + '.' + corpo, segredo));",
+                  "    return cabecalho + '.' + corpo + '.' + assinatura;",
+                  "}",
+                  "",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) { }",
+                  "const cpfEsperado = String(pm.variables.get('cpf_responsavel')).replace(/\\D/g, '');",
+                  "",
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "pm.test('Resposta traz token, id, nome e perfil', function () {",
+                  "    pm.expect(json.token).to.be.a('string');",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.nome).to.be.a('string');",
+                  "    pm.expect(json.perfil).to.be.a('string');",
+                  "});",
+                  "pm.test('Perfil RESPONSAVEL e ID 1', function () {",
+                  "    pm.expect(json.perfil).to.eql('RESPONSAVEL');",
+                  "    pm.expect(json.id).to.eql(1);",
+                  "});",
+                  "pm.test('Não expõe senha nem hash', function () {",
+                  "    pm.expect(json).to.not.have.property('senha');",
+                  "    pm.expect(json).to.not.have.property('senhaHash');",
+                  "});",
+                  "pm.test('JWT: subject = CPF, perfil RESPONSAVEL e validade de 2 horas', function () {",
+                  "    const partes = json.token.split('.');",
+                  "    pm.expect(partes.length).to.eql(3);",
+                  "    const p = JSON.parse(b64urlParaTexto(partes[1]));",
+                  "    pm.expect(p.sub).to.eql(cpfEsperado);",
+                  "    pm.expect(p.perfil).to.eql('RESPONSAVEL');",
+                  "    pm.expect(p.exp - p.iat).to.eql(7200);",
+                  "});",
+                  "if (typeof json.token === 'string') {",
+                  "    pm.collectionVariables.set('token_responsavel', json.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cpf\": \"{{cpf_responsavel}}\",\n  \"senha\": \"{{senha_responsavel}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2 Login ADMIN (esperado 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(wordArray) {",
+                  "    return CryptoJS.enc.Base64.stringify(wordArray)",
+                  "        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "}",
+                  "function b64urlTexto(texto) {",
+                  "    return b64url(CryptoJS.enc.Utf8.parse(texto));",
+                  "}",
+                  "function b64urlParaTexto(b64) {",
+                  "    let s = b64.replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (s.length % 4) { s += '='; }",
+                  "    return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);",
+                  "}",
+                  "function assinarHS256(payload, segredo) {",
+                  "    const cabecalho = b64urlTexto(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));",
+                  "    const corpo = b64urlTexto(JSON.stringify(payload));",
+                  "    const assinatura = b64url(CryptoJS.HmacSHA256(cabecalho + '.' + corpo, segredo));",
+                  "    return cabecalho + '.' + corpo + '.' + assinatura;",
+                  "}",
+                  "",
+                  "let json = {};",
+                  "try { json = pm.response.json(); } catch (e) { }",
+                  "const cpfEsperado = String(pm.variables.get('cpf_admin')).replace(/\\D/g, '');",
+                  "",
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "pm.test('Resposta traz token, id, nome e perfil', function () {",
+                  "    pm.expect(json.token).to.be.a('string');",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.nome).to.be.a('string');",
+                  "    pm.expect(json.perfil).to.be.a('string');",
+                  "});",
+                  "pm.test('Perfil ADMIN e ID 2', function () {",
+                  "    pm.expect(json.perfil).to.eql('ADMIN');",
+                  "    pm.expect(json.id).to.eql(2);",
+                  "});",
+                  "pm.test('Não expõe senha nem hash', function () {",
+                  "    pm.expect(json).to.not.have.property('senha');",
+                  "    pm.expect(json).to.not.have.property('senhaHash');",
+                  "});",
+                  "pm.test('JWT: subject = CPF, perfil ADMIN e validade de 2 horas', function () {",
+                  "    const partes = json.token.split('.');",
+                  "    pm.expect(partes.length).to.eql(3);",
+                  "    const p = JSON.parse(b64urlParaTexto(partes[1]));",
+                  "    pm.expect(p.sub).to.eql(cpfEsperado);",
+                  "    pm.expect(p.perfil).to.eql('ADMIN');",
+                  "    pm.expect(p.exp - p.iat).to.eql(7200);",
+                  "});",
+                  "if (typeof json.token === 'string') {",
+                  "    pm.collectionVariables.set('token_admin', json.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cpf\": \"{{cpf_admin}}\",\n  \"senha\": \"{{senha_admin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 · Credenciais inválidas",
+      "item": [
+        {
+          "name": "2.1 Senha errada (esperado 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});",
+                  "",
+                  "pm.test('Resposta não devolve token', function () {",
+                  "    pm.expect(pm.response.text().includes('\"token\"')).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cpf\": \"{{cpf_responsavel}}\",\n  \"senha\": \"senha-errada-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.2 CPF inexistente (esperado 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});",
+                  "",
+                  "pm.test('Resposta não devolve token', function () {",
+                  "    pm.expect(pm.response.text().includes('\"token\"')).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cpf\": \"00000000000\",\n  \"senha\": \"qualquer-senha\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.3 Corpo vazio (esperado 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400 Bad Request', function () {",
+                  "    pm.expect(pm.response.code).to.eql(400);",
+                  "});",
+                  "",
+                  "pm.test('Resposta não devolve token', function () {",
+                  "    pm.expect(pm.response.text().includes('\"token\"')).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cpf\": \"\",\n  \"senha\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 · Rota protegida (JWT)",
+      "item": [
+        {
+          "name": "3.1 Sem token (esperado 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        },
+        {
+          "name": "3.2 Token válido — RESPONSAVEL (esperado: não é 401/403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token válido: a rota NÃO responde 401 nem 403', function () {",
+                  "    pm.expect(pm.response.code).to.not.be.oneOf([401, 403]);",
+                  "});",
+                  "console.log('Status da rota protegida com token válido: ' + pm.response.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_responsavel}}"
+              }
+            ],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        },
+        {
+          "name": "3.3 Token válido — ADMIN (esperado: não é 401/403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token válido: a rota NÃO responde 401 nem 403', function () {",
+                  "    pm.expect(pm.response.code).to.not.be.oneOf([401, 403]);",
+                  "});",
+                  "console.log('Status da rota protegida com token válido: ' + pm.response.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              }
+            ],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        },
+        {
+          "name": "3.4 Token malformado (esperado 401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('token_malformado', 'isso.nao.eh-um-jwt');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_malformado}}"
+              }
+            ],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        },
+        {
+          "name": "3.5 Token adulterado — perfil trocado (esperado 401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(wordArray) {",
+                  "    return CryptoJS.enc.Base64.stringify(wordArray)",
+                  "        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "}",
+                  "function b64urlTexto(texto) {",
+                  "    return b64url(CryptoJS.enc.Utf8.parse(texto));",
+                  "}",
+                  "function b64urlParaTexto(b64) {",
+                  "    let s = b64.replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (s.length % 4) { s += '='; }",
+                  "    return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);",
+                  "}",
+                  "function assinarHS256(payload, segredo) {",
+                  "    const cabecalho = b64urlTexto(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));",
+                  "    const corpo = b64urlTexto(JSON.stringify(payload));",
+                  "    const assinatura = b64url(CryptoJS.HmacSHA256(cabecalho + '.' + corpo, segredo));",
+                  "    return cabecalho + '.' + corpo + '.' + assinatura;",
+                  "}",
+                  "",
+                  "const original = pm.collectionVariables.get('token_responsavel');",
+                  "if (!original) {",
+                  "    throw new Error('Rode antes o 1.1 (login do responsável) para obter um token.');",
+                  "}",
+                  "const partes = original.split('.');",
+                  "const payload = JSON.parse(b64urlParaTexto(partes[1]));",
+                  "payload.perfil = 'ADMIN';",
+                  "pm.variables.set('token_adulterado', partes[0] + '.' + b64urlTexto(JSON.stringify(payload)) + '.' + partes[2]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_adulterado}}"
+              }
+            ],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        },
+        {
+          "name": "3.6 Token assinado com outra chave (esperado 401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(wordArray) {",
+                  "    return CryptoJS.enc.Base64.stringify(wordArray)",
+                  "        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "}",
+                  "function b64urlTexto(texto) {",
+                  "    return b64url(CryptoJS.enc.Utf8.parse(texto));",
+                  "}",
+                  "function b64urlParaTexto(b64) {",
+                  "    let s = b64.replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (s.length % 4) { s += '='; }",
+                  "    return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);",
+                  "}",
+                  "function assinarHS256(payload, segredo) {",
+                  "    const cabecalho = b64urlTexto(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));",
+                  "    const corpo = b64urlTexto(JSON.stringify(payload));",
+                  "    const assinatura = b64url(CryptoJS.HmacSHA256(cabecalho + '.' + corpo, segredo));",
+                  "    return cabecalho + '.' + corpo + '.' + assinatura;",
+                  "}",
+                  "",
+                  "const agora = Math.floor(Date.now() / 1000);",
+                  "const cpf = String(pm.variables.get('cpf_responsavel')).replace(/\\D/g, '');",
+                  "pm.variables.set('token_outra_chave', assinarHS256(",
+                  "    { sub: cpf, perfil: 'ADMIN', iat: agora, exp: agora + 7200 },",
+                  "    'outro-segredo-diferente-para-testes-9876543210'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_outra_chave}}"
+              }
+            ],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        },
+        {
+          "name": "3.7 Token expirado (esperado 401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(wordArray) {",
+                  "    return CryptoJS.enc.Base64.stringify(wordArray)",
+                  "        .replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "}",
+                  "function b64urlTexto(texto) {",
+                  "    return b64url(CryptoJS.enc.Utf8.parse(texto));",
+                  "}",
+                  "function b64urlParaTexto(b64) {",
+                  "    let s = b64.replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (s.length % 4) { s += '='; }",
+                  "    return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);",
+                  "}",
+                  "function assinarHS256(payload, segredo) {",
+                  "    const cabecalho = b64urlTexto(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));",
+                  "    const corpo = b64urlTexto(JSON.stringify(payload));",
+                  "    const assinatura = b64url(CryptoJS.HmacSHA256(cabecalho + '.' + corpo, segredo));",
+                  "    return cabecalho + '.' + corpo + '.' + assinatura;",
+                  "}",
+                  "",
+                  "const segredo = pm.variables.get('jwt_secret');",
+                  "if (!segredo) {",
+                  "    throw new Error('Defina jwt_secret no ambiente (o mesmo valor do JWT_SECRET do servidor).');",
+                  "}",
+                  "const agora = Math.floor(Date.now() / 1000);",
+                  "const cpf = String(pm.variables.get('cpf_responsavel')).replace(/\\D/g, '');",
+                  "pm.variables.set('token_expirado', assinarHS256(",
+                  "    { sub: cpf, perfil: 'RESPONSAVEL', iat: agora - 7200, exp: agora - 3600 }, segredo));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', function () {",
+                  "    pm.expect(pm.response.code).to.eql(401);",
+                  "});",
+                  "",
+                  "pm.test('Rejeitado POR EXPIRAÇÃO (e não por assinatura inválida)', function () {",
+                  "    pm.expect(String(pm.response.headers.get('WWW-Authenticate')).toLowerCase()).to.include('expired');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_expirado}}"
+              }
+            ],
+            "url": "{{base_url}}{{rota_protegida}}"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "rota_protegida",
+      "value": "/api/mensagens"
+    },
+    {
+      "key": "cpf_responsavel",
+      "value": "529.982.247-25"
+    },
+    {
+      "key": "senha_responsavel",
+      "value": "Responsavel@2026"
+    },
+    {
+      "key": "cpf_admin",
+      "value": "111.444.777-35"
+    },
+    {
+      "key": "senha_admin",
+      "value": "Admin@2026"
+    },
+    {
+      "key": "jwt_secret",
+      "value": ""
+    },
+    {
+      "key": "token_responsavel",
+      "value": ""
+    },
+    {
+      "key": "token_admin",
+      "value": ""
+    }
+  ]
+}
