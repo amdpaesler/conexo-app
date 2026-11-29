@@ -15,25 +15,16 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  listarMensagens,
+  criarMensagem,
+  editarMensagem,
+  excluirMensagem,
+  type Mensagem,
+} from '../services/mensagemService';
 
 
 
-// ==============================
-// TIPOS
-// ==============================
-
-type Mensagem = {
-  id: number;
-  texto: string;
-  autor: 'escola' | 'responsavel';
-};
-
-type Conversas = {
-  [key: string]: Mensagem[];
-};
-
-const STORAGE_KEY = '@conexo_conversas';
 
 
 // ==============================
@@ -46,37 +37,12 @@ const contatos = [
     nome: 'Secretaria',
     sigla: 'S',
   },
-  {
-    id: 'coordenacao',
-    nome: 'Coordenação',
-    sigla: 'C',
-  },
-  {
-    id: 'professor1',
-    nome: 'Professor 1',
-    sigla: 'P1',
-  },
-  {
-    id: 'professor2',
-    nome: 'Professor 2',
-    sigla: 'P2',
-  },
-  {
-    id: 'professor3',
-    nome: 'Professor 3',
-    sigla: 'P3',
-  },
-  {
-    id: 'professor4',
-    nome: 'Professor 4',
-    sigla: 'P4',
-  },
 ];
 
 
 // ==============================
 // TELA
-// ==============================
+// ============================== 
 
 export function CommunicationScreen() {
 
@@ -87,92 +53,30 @@ export function CommunicationScreen() {
 
   const [textoMensagem, setTextoMensagem] = useState('');
 
-  const [dadosCarregados, setDadosCarregados] = useState(false);
+  const [mensagens, setMensagens] = useState<Mensagem[]>([]);
+  
+  const [carregando, setCarregando] = useState(false);
 
+  const [mensagemEditandoId, setMensagemEditandoId] = useState<number | null>(null);
+  const [textoEdicao, setTextoEdicao] = useState('');
 
-  // Conversas provisórias
-  const [conversas, setConversas] = useState<Conversas>({
-
-    secretaria: [
-      {
-        id: 1,
-        texto: 'Boa tarde!',
-        autor: 'escola',
-      },
-    ],
-
-    coordenacao: [
-      {
-        id: 1,
-        texto: 'Boa tarde!',
-        autor: 'escola',
-      },
-    ],
-
-    professor1: [
-      {
-        id: 1,
-        texto: 'Boa tarde!',
-        autor: 'escola',
-      },
-    ],
-
-    professor2: [],
-
-    professor3: [],
-
-    professor4: [],
-
-  });
-
-// ==============================
-// CARREGAR CONVERSAS SALVAS
-// ==============================
-
-useEffect(() => {
-  const carregarConversas = async () => {
+  const carregarMensagens = async () => {
     try {
-      const conversasSalvas = await AsyncStorage.getItem(STORAGE_KEY);
-
-      if (conversasSalvas) {
-        const conversasConvertidas: Conversas =
-          JSON.parse(conversasSalvas);
-
-        setConversas(conversasConvertidas);
-      }
+      setCarregando(true);
+      const resultado = await listarMensagens();
+      setMensagens(resultado);
     } catch (erro) {
-      console.log('Erro ao carregar conversas:', erro);
+      Alert.alert('Erro', 'Não foi possível carregar as mensagens.');
     } finally {
-      setDadosCarregados(true);
+      setCarregando(false);
     }
   };
 
-  carregarConversas();
-}, []);
-
-// ==============================
-// SALVAR CONVERSAS
-// ==============================
-
-useEffect(() => {
-  if (!dadosCarregados) {
-    return;
-  }
-
-  const salvarConversas = async () => {
-    try {
-      await AsyncStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(conversas)
-      );
-    } catch (erro) {
-      console.log('Erro ao salvar conversas:', erro);
+  useEffect(() => {
+    if (mensagensAberto) {
+      carregarMensagens();
     }
-  };
-
-  salvarConversas();
-}, [conversas, dadosCarregados]);
-
+  }, [mensagensAberto]);
 
 
   // ==============================
@@ -225,65 +129,64 @@ useEffect(() => {
   // ENVIAR MENSAGEM
   // ==============================
 
-  const enviarMensagem = () => {
+  const enviarMensagem = async () => {
+  if (!contatoSelecionado) return;
 
-    if (!contatoSelecionado) {
+  if (textoMensagem.trim() === '') return;
 
-      if (Platform.OS === 'web') {
-
-        window.alert(
-          'Selecione um contato antes de enviar uma mensagem.'
-        );
-
-      } else {
-
-        Alert.alert(
-          'Aviso',
-          'Selecione um contato antes de enviar uma mensagem.'
-        );
-
-      }
-
-      return;
-
-    }
-
-
-    if (textoMensagem.trim() === '') {
-
-      return;
-
-    }
-
-
-    const novaMensagem: Mensagem = {
-
-      id: Date.now(),
-
-      texto: textoMensagem.trim(),
-
-      autor: 'responsavel',
-
-    };
-
-
-    setConversas((conversasAnteriores) => ({
-
-      ...conversasAnteriores,
-
-      [contatoSelecionado]: [
-
-        ...(conversasAnteriores[contatoSelecionado] || []),
-
-        novaMensagem,
-
-      ],
-
-    }));
-
+  try {
+    await criarMensagem(textoMensagem.trim(), 'responsavel');
 
     setTextoMensagem('');
+    await carregarMensagens();
+  } catch (erro) {
+    Alert.alert('Erro', 'Não foi possível enviar a mensagem.');
+  }
+};
 
+  const iniciarEdicao = (mensagem: Mensagem) => {
+    setMensagemEditandoId(mensagem.id);
+    setTextoEdicao(mensagem.texto);
+  };
+
+  const salvarEdicao = async () => {
+    if (mensagemEditandoId === null || textoEdicao.trim() === '') return;
+
+    try {
+      await editarMensagem(mensagemEditandoId, textoEdicao.trim());
+
+      setMensagemEditandoId(null);
+      setTextoEdicao('');
+
+      await carregarMensagens();
+    } catch (erro) {
+      Alert.alert('Erro', 'Não foi possível editar a mensagem.');
+    }
+    };
+
+    const confirmarExclusao = (id: number) => {
+    Alert.alert(
+      'Excluir mensagem',
+      'Deseja realmente excluir esta mensagem?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+        },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await excluirMensagem(id);
+              await carregarMensagens();
+            } catch (erro) {
+              Alert.alert('Erro', 'Não foi possível excluir a mensagem.');
+            }
+          },
+        },
+      ]
+    );
   };
 
 
@@ -296,10 +199,7 @@ useEffect(() => {
   );
 
 
-  const mensagensAtuais =
-    contatoSelecionado
-      ? conversas[contatoSelecionado] || []
-      : [];
+  const mensagensAtuais = mensagens;
 
 
   // ==============================
@@ -512,6 +412,12 @@ useEffect(() => {
                     {contatoAtual?.nome}
                   </Text>
 
+                  <Pressable onPress={carregarMensagens}>
+                    <Text style={{ color: '#333', fontSize: 12 }}>
+                      {carregando ? 'Carregando...' : 'Atualizar ↻'}
+                    </Text>
+                  </Pressable>
+
                 </View>
 
 
@@ -578,9 +484,44 @@ useEffect(() => {
                           ]}
                         >
 
+                          {mensagemEditandoId === mensagem.id ? (
+                        <>
+                          <TextInput
+                            style={styles.inputEdicao}
+                            value={textoEdicao}
+                            onChangeText={setTextoEdicao}
+                            multiline
+                          />
+
+                          <View style={styles.acoesMensagem}>
+                            <Pressable onPress={salvarEdicao}>
+                              <Text style={styles.textoAcao}>Salvar</Text>
+                            </Pressable>
+
+                            <Pressable onPress={() => setMensagemEditandoId(null)}>
+                              <Text style={styles.textoAcao}>Cancelar</Text>
+                            </Pressable>
+                          </View>
+                        </>
+                      ) : (
+                        <>
                           <Text style={styles.textoMensagem}>
                             {mensagem.texto}
                           </Text>
+
+                          {!mensagemEscola && (
+                            <View style={styles.acoesMensagem}>
+                              <Pressable onPress={() => iniciarEdicao(mensagem)}>
+                                <Text style={styles.textoAcao}>Editar</Text>
+                              </Pressable>
+
+                              <Pressable onPress={() => confirmarExclusao(mensagem.id)}>
+                                <Text style={styles.textoAcao}>Excluir</Text>
+                              </Pressable>
+                            </View>
+                          )}
+                        </>
+                      )}
 
                         </View>
 
@@ -1187,5 +1128,27 @@ const styles = StyleSheet.create({
     marginLeft: 2,
 
   },
+
+  inputEdicao: {
+    minWidth: 150,
+    color: '#222',
+    fontSize: 13,
+    backgroundColor: '#fff',
+    padding: 5,
+    borderRadius: 5,
+  },
+
+acoesMensagem: {
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  gap: 12,
+  marginTop: 6,
+},
+
+textoAcao: {
+  fontSize: 11,
+  color: '#397FA0',
+  fontWeight: '600',
+},
 
 });
